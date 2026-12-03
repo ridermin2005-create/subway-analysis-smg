@@ -1,36 +1,55 @@
+import numpy as np
 import pandas as pd
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from sklearn.model_selection import train_test_split
 
-# --- [셀 1] 한글 폰트 설치 (Colab 전용) -------------------------------------
-# 원본 노트북에서는 아래 셸 명령으로 나눔폰트를 설치했습니다.
-# 로컬 환경에서는 필요 시 터미널에서 직접 실행하세요 (Ubuntu 기준).
-#
-#   sudo apt-get install -y fonts-nanum
-#   sudo fc-cache -fv
-#   rm -rf ~/.cache/matplotlib
-#
-# matplotlib 그래프에서 한글을 쓸 때만 필요합니다.
-
-# --- [셀 2] 데이터 불러오기 --------------------------------------------------
-# 원본의 google.colab files.upload()는 Colab 전용이라 제거했습니다.
-# CSV 파일을 이 스크립트와 같은 폴더에 두거나, 아래 경로를 수정하세요.
-CSV_PATH = "서울시 지하철호선별 역별 일일승하차 인원 정보.csv"
+# --- 1. 데이터 불러오기 -------------------------------------------------------
+CSV_PATH = "서울시_지하철호선별_역별_일일승하차_인원_정보.csv"
 
 df = pd.read_csv(CSV_PATH, encoding="cp949")
 df.columns = df.columns.str.strip()
 
-print("실제 컬럼명:", df.columns.tolist())
-
-# 실제 컬럼명에 맞게 수정 (승차총승객수 / 하차총승객수)
-cols = [
-    "사용일자",
-    "호선명",
-    "역명",
-    "승차총승객수",
-    "하차총승객수",
-    "등록일자",
-]
+cols = ["사용일자", "호선명", "역명", "승차총승객수", "하차총승객수", "등록일자"]
 df_sub = df[cols].copy()
-
 print("데이터 크기:", df_sub.shape)
-# 노트북의 display()는 .py에서 동작하지 않아 print()로 대체
-print(df_sub.head())
+
+# --- 2. 입력(X)과 정답(y) 정하기 ---------------------------------------------
+# 승차 인원으로 하차 인원을 예측하는 단순 선형회귀
+X = df_sub[["승차총승객수"]]
+y = df_sub["하차총승객수"]
+
+# 학습 80% / 테스트 20% 분리 (random_state로 결과 고정)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+
+# --- 3. 모델 학습 및 예측 -----------------------------------------------------
+model = LinearRegression()
+model.fit(X_train, y_train)
+y_pred = model.predict(X_test)
+
+# --- 4. 평가지표 계산 ---------------------------------------------------------
+mae = mean_absolute_error(y_test, y_pred)  # 평균 절대 오차
+mse = mean_squared_error(y_test, y_pred)  # 평균 제곱 오차
+rmse = np.sqrt(mse)  # 평균 제곱근 오차
+r2 = r2_score(y_test, y_pred)  # 결정계수
+
+print("\n[테스트 데이터 평가 결과]")
+print(f"MAE  : {mae:,.2f}")
+print(f"MSE  : {mse:,.2f}")
+print(f"RMSE : {rmse:,.2f}")
+print(f"R^2  : {r2:.4f}")
+
+# --- 5. (참고) 직접 계산해서 검증 ---------------------------------------------
+err = y_test.to_numpy() - y_pred
+mae_manual = np.mean(np.abs(err))
+mse_manual = np.mean(err**2)
+rmse_manual = np.sqrt(mse_manual)
+r2_manual = 1 - np.sum(err**2) / np.sum((y_test - y_test.mean()) ** 2)
+
+print("\n[직접 계산 검증]")
+print(f"MAE  : {mae_manual:,.2f}")
+print(f"MSE  : {mse_manual:,.2f}")
+print(f"RMSE : {rmse_manual:,.2f}")
+print(f"R^2  : {r2_manual:.4f}")
